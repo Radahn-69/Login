@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Auth Simple</title>
+    <style>
+        body {
+            font-family: Arial;
+            max-width: 380px;
+            margin: 50px auto;
+            background: #f4f4f4;
+        }
+
+        input,
+        button {
+            width: 100%;
+            padding: 12px;
+            margin: 8px 0;
+            box-sizing: border-box;
+        }
+
+        button {
+            background: #0069d9;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #0053b3;
+        }
+
+        .msg {
+            padding: 10px;
+            margin: 10px 0;
+            text-align: center;
+            border-radius: 4px;
+        }
+
+        .error {
+            background: #ffb3b3;
+            color: #900;
+        }
+
+        .ok {
+            background: #b3ffb3;
+            color: #060;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        a {
+            color: #0069d9;
+            text-decoration: none;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="login">
+        <h2>Iniciar Sesión</h2>
+        <input type="email" id="lemail" placeholder="Email" required>
+        <input type="password" id="lpass" placeholder="Contraseña" required>
+        <label><input type="checkbox" id="ver1"> Mostrar contraseña</label>
+        <button id="btnlogin">Entrar</button>
+        <div id="lmsg" class="msg"></div>
+        <p style="text-align:center">
+            <a href="#" onclick="ver('registro')">Crear cuenta</a> •
+            <a href="#" onclick="ver('recuperar')">¿Olvidaste la contraseña?</a>
+        </p>
+    </div>
+
+    <div id="registro" class="hidden">
+        <h2>Crear Cuenta</h2>
+        <input type="email" id="remail" placeholder="Email" required>
+        <input type="password" id="rpass" placeholder="Contraseña (mín. 8 car.)" required>
+        <input type="password" id="rpass2" placeholder="Repetir contraseña" required>
+        <label><input type="checkbox" id="ver2"> Mostrar contraseña</label>
+        <button id="btnreg">Registrarse</button>
+        <div id="rmsg" class="msg"></div>
+        <p style="text-align:center"><a href="#" onclick="ver('login')">← Volver</a></p>
+    </div>
+
+    <!--RECUPERAR CONTRASEÑA-->
+    <div id="recuperar" class="hidden">
+        <h2>Recuperar Contraseña</h2>
+        <input type="email" id="femail" placeholder="Tu email" required>
+        <input type="password" id="npass1" placeholder="Nueva contraseña" required>
+        <input type="password" id="npass2" placeholder="Repetir nueva contraseña" required>
+        <label><input type="checkbox" id="ver3"> Mostrar contraseña</label>
+        <button id="btnreset">Restablecer contraseña</button>
+        <div id="fmsg" class="msg"></div>
+        <p style="text-align:center"><a href="#" onclick="ver('login')">← Volver</a></p>
+    </div>
+
+    <div id="panel" class="hidden">
+        <h2>¡Bienvenido!</h2>
+        <p id="usuario"></p>
+        <button id="salir">Cerrar Sesión</button>
+    </div>
+
+    <script>
+        function ver(id) {
+            document.querySelectorAll('#login,#registro,#recuperar,#panel').forEach(e => e.classList.add('hidden'));
+            document.getElementById(id).classList.remove('hidden');
+        }
+
+        if (localStorage.currentUser) {
+            document.getElementById('usuario').textContent = localStorage.currentUser;
+            ver('panel');
+        }
+
+        const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        const passOk = /^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d@$!%*?&]{8,}$/;
+
+        // mostrar/ocultar contraseña
+        document.getElementById('ver1').onchange = () => document.getElementById('lpass').type = document.getElementById('ver1').checked ? 'text' : 'password';
+        document.getElementById('ver2').onchange = () => { let t = document.getElementById('ver2').checked ? 'text' : 'password'; document.getElementById('rpass').type = t; document.getElementById('rpass2').type = t; };
+        document.getElementById('ver3').onchange = () => { let t = document.getElementById('ver3').checked ? 'text' : 'password'; document.getElementById('npass1').type = t; document.getElementById('npass2').type = t; };
+
+        // Registro
+        document.getElementById('btnreg').onclick = () => {
+            let e = document.getElementById('remail').value.trim();
+            let p = document.getElementById('rpass').value;
+            let p2 = document.getElementById('rpass2').value;
+            let m = document.getElementById('rmsg');
+            if (!emailOk.test(e)) return m.className = 'msg error', m.textContent = 'Email inválido';
+            if (p !== p2) return m.className = 'msg error', m.textContent = 'Las contraseñas no coinciden';
+            if (!passOk.test(p)) return m.className = 'msg error', m.textContent = 'Mínimo 8 caracteres, con letras y números';
+
+            let usuarios = JSON.parse(localStorage.getItem('usuarios') || '{}');
+            if (usuarios[e]) return m.className = 'msg error', m.textContent = 'Email ya registrado';
+
+            usuarios[e] = { pass: p, intentos: 0, bloqueo: 0 };
+            localStorage.setItem('usuarios', JSON.stringify(usuarios));
+            m.className = 'msg ok'; m.textContent = 'Cuenta creada ✓';
+            setTimeout(() => ver('login'), 1200);
+        };
+
+        // Login
+        document.getElementById('btnlogin').onclick = () => {
+            let e = document.getElementById('lemail').value.trim();
+            let p = document.getElementById('lpass').value;
+            let m = document.getElementById('lmsg');
+            let usuarios = JSON.parse(localStorage.getItem('usuarios') || '{}');
+            let user = usuarios[e];
+
+            if (!user) return m.className = 'msg error', m.textContent = 'Usuario o contraseña incorrectos';
+
+            let ahora = Date.now();
+            if (user.bloqueo > ahora) {
+                let min = Math.ceil((user.bloqueo - ahora) / 60000);
+                return m.className = 'msg error', m.textContent = `Bloqueado. Espera ${min} min`;
+            }
+
+            if (user.pass !== p) {
+                user.intentos++;
+                if (user.intentos >= 3) {
+                    user.bloqueo = ahora + 5 * 60 * 1000;
+                    m.textContent = 'Demasiados intentos → bloqueado 5 minutos';
+                } else {
+                    m.textContent = `Contraseña incorrecta (${user.intentos}/3)`;
+                }
+                m.className = 'msg error';
+                localStorage.setItem('usuarios', JSON.stringify(usuarios));
+                return;
+            }
+
+            user.intentos = 0; user.bloqueo = 0;
+            localStorage.setItem('usuarios', JSON.stringify(usuarios));
+            localStorage.currentUser = e;
+            document.getElementById('usuario').textContent = e;
+            ver('panel');
+        };
+
+        // Restablecer contraseña
+        document.getElementById('btnreset').onclick = () => {
+            let e = document.getElementById('femail').value.trim();
+            let p1 = document.getElementById('npass1').value;
+            let p2 = document.getElementById('npass2').value;
+            let m = document.getElementById('fmsg');
+
+            if (!emailOk.test(e)) return m.className = 'msg error', m.textContent = 'Email inválido';
+            if (p1 !== p2) return m.className = 'msg error', m.textContent = 'Las contraseñas no coinciden';
+            if (!passOk.test(p1)) return m.className = 'msg error', m.textContent = 'Mínimo 8 car. con letras y números';
+
+            let usuarios = JSON.parse(localStorage.getItem('usuarios') || '{}');
+            if (!usuarios[e]) return m.className = 'msg error', m.textContent = 'No existe cuenta con ese email';
+
+            usuarios[e].pass = p1;
+            usuarios[e].intentos = 0;
+            usuarios[e].bloqueo = 0;
+            localStorage.setItem('usuarios', JSON.stringify(usuarios));
+
+            m.className = 'msg ok';
+            m.textContent = '¡Contraseña cambiada con éxito!';
+            setTimeout(() => ver('login'), 1500);
+        };
+
+        // Cerrar sesión
+        document.getElementById('salir').onclick = () => {
+            localStorage.removeItem('currentUser');
+            ver('login');
+        };
+    </script>
+</body>
+
+</html>
